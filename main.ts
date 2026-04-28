@@ -34,14 +34,18 @@ summary.byCategory.forEach((count, cat) => console.log(`  ${cat}: ${count}`));
 // ── Alur 2: Peminjaman Berhasil ───────────────────────────────────────────────
 console.log("\n=== Alur 2: Peminjaman Berhasil ===\n");
 
+const tenDaysAgo = new Date();
+tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
+
 const loan1 = lib.borrowItem("MB-001", "BK-001");
 console.log(`✓ ${loan1.loanId}: Andi meminjam Clean Code`);
 
 const loan2 = lib.borrowItem("MB-002", "BK-001");
 console.log(`✓ ${loan2.loanId}: Budi meminjam Clean Code`);
 
-const loan3 = lib.borrowItem("MB-003", "MG-001");
-console.log(`✓ ${loan3.loanId}: Citra meminjam National Geographic`);
+// Citra meminjam 10 hari yang lalu agar simulasinya terhubung ke denda
+const loan3 = lib.borrowItem("MB-003", "MG-001", tenDaysAgo);
+console.log(`✓ ${loan3.loanId}: Citra meminjam National Geographic (10 hari lalu)`);
 
 // ── Alur 3: Penolakan ─────────────────────────────────────────────────────────
 console.log("\n=== Alur 3: Permintaan Ditolak ===\n");
@@ -104,16 +108,11 @@ try {
 }
 
 // Citra terlambat 3 hari (pinjam 10 hari lalu, batas 7 hari)
-const tenDaysAgo = new Date();
-tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
-
-// Simulasi: buat pinjaman baru dengan tanggal mundur
-const lateLib = new Library("Test Denda");
-lateLib.addItem(new Magazine("MG-TEST", "Test Mag", 2024, "Pub", 1));
-lateLib.registerMember(new Member("MB-TEST", "Citra Test", "citra@test.com"));
-const lateLoan = lateLib.borrowItem("MB-TEST", "MG-TEST", tenDaysAgo);
-const fine = lateLoan.getFine(7, 1000);
-console.log(`✓ Denda Citra (10 hari, batas 7): Rp ${fine.toLocaleString("id-ID")}`);
+const lateLoan = lib.getActiveLoans().find(l => l.memberId === "MB-003" && l.itemId === "MG-001");
+if (lateLoan) {
+  const fine = lateLoan.getFine(7, 1000);
+  console.log(`✓ Denda Citra (10 hari, batas 7): Rp ${fine.toLocaleString("id-ID")}`);
+}
 
 // ── Alur 5: Pencarian ─────────────────────────────────────────────────────────
 console.log("\n=== Alur 5: Pencarian Koleksi ===\n");
@@ -130,25 +129,23 @@ console.log("Urut tahun (desc):", sorted.map((i) => `${i.getTitle()} (${i.getYea
 // ── Alur 6: Laporan ───────────────────────────────────────────────────────────
 console.log("\n=== Alur 6: Laporan Bulanan ===\n");
 
-const overdueLib = new Library("Test Laporan");
-overdueLib.addItem(new Book("BK-L1", "Overdue Book", 2020, "Author", 2));
-overdueLib.registerMember(new Member("MB-L1", "Test User", "test@test.com"));
-const eightDaysAgo = new Date();
-eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
-overdueLib.borrowItem("MB-L1", "BK-L1", eightDaysAgo);
+const overdueLoans = lib.getOverdueLoans(7);
+console.log(`Laporan 6a: Pinjaman terlambat (${overdueLoans.length} item)`);
+overdueLoans.forEach(loan => {
+  const member = lib.findMember(loan.memberId);
+  const item = lib.findItem(loan.itemId);
+  console.log(`  - [${loan.loanId}] ${member.getName()} meminjam "${item.getTitle()}" (Terlambat ${loan.getDaysOverdue(7)} hari)`);
+});
 
-const overdueLoans = overdueLib.getOverdueLoans(7);
-console.log(`Pinjaman terlambat: ${overdueLoans.length} item`);
-
-const totalFines = overdueLib.getTotalFines(7, 1000);
-console.log(`Total denda beredar: Rp ${totalFines.toLocaleString("id-ID")}`);
+const topItems = lib.getMostBorrowedItems(3);
+console.log(`\nLaporan 6b: Top 3 paling sering dipinjam:`);
+topItems.forEach((item, i) => console.log(`  ${i + 1}. ${item.getTitle()}`));
 
 const stats = lib.getMemberStats("MB-001");
-console.log(`\nStatistik Andi:`);
+console.log(`\nLaporan 6c: Statistik Anggota (Andi):`);
 console.log(`  Total pernah dipinjam : ${stats.totalBorrowed}`);
 console.log(`  Aktif saat ini        : ${stats.activeLoans}`);
 console.log(`  Total denda           : Rp ${stats.totalFine.toLocaleString("id-ID")}`);
 
-const topItems = lib.getMostBorrowedItems(3);
-console.log(`\nTop 3 paling sering dipinjam:`);
-topItems.forEach((item, i) => console.log(`  ${i + 1}. ${item.getTitle()}`));
+const totalFines = lib.getTotalFines(7, 1000);
+console.log(`\nLaporan 6d: Total denda beredar: Rp ${totalFines.toLocaleString("id-ID")}`);
